@@ -8,14 +8,13 @@ task flairTask {
         File inputBAMIndex
         File referenceGenomeFasta
         File referenceGenomeIndex
-        File referenceAnnotationGTF
+        File? referenceAnnotationGTF  # leave out for de novo isoform identification
         Boolean quant_only
         
-        Int cpu = 4
-        Int numThreads = 8
+        Int cpu = 16
         Int memoryGB = 64
         Int diskSizeGB = 512
-        String docker = "us-central1-docker.pkg.dev/methods-dev-lab/iso-reconstruct-benchmark/flair:3.0.0c"
+        String docker = "us-central1-docker.pkg.dev/methods-dev-lab/iso-reconstruct-benchmark/flair:3.0.0d"
         String flair_version_tag = "v3.0.0"
     }
 
@@ -27,7 +26,8 @@ task flairTask {
 
         flair-runner.py --genome ~{referenceGenomeFasta} \
                         --bam ~{inputBAM} \
-                        --gtf ~{referenceAnnotationGTF} \
+                        ~{"--gtf " + referenceAnnotationGTF} \
+                        --ncpu ~{cpu} \
                         --output_prefix ~{sample_id} \
                         --flair_version_tag ~{flair_version_tag} \
                         ~{quant_only_flag}
@@ -56,7 +56,7 @@ workflow flairWorkflow {
         File inputBAMIndex
         File referenceGenomeFasta
         File referenceGenomeIndex
-        File referenceAnnotationGTF
+        File? referenceAnnotationGTF  # leave out for de novo isoform identification
         Boolean quant_only
         String flair_version_tag = "v3.0.0"
     }

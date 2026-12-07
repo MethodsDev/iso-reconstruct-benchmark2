@@ -14,7 +14,13 @@ def main():
 
     parser.add_argument("--output_prefix", required=True, help="output file prefix")
     parser.add_argument("--genome", type=str, required=True, help="genome fasta file")
-    parser.add_argument("--gtf", type=str, required=True, help="input gtf file")
+    parser.add_argument(
+        "--gtf",
+        type=str,
+        required=False,
+        default=None,
+        help="input gtf file. Leave out for de novo isoform identification",
+    )
     parser.add_argument(
         "--bam", type=str, required=True, help="input bam alignment file"
     )
@@ -28,6 +34,13 @@ def main():
         help="only perform quantification, no isoform discovery.",
     )
     parser.add_argument(
+        "--junction_support",
+        type=int,
+        required=False,
+        default=2,
+        help="min long reads supporting a splice junction (isoform discovery)",
+    )
+    parser.add_argument(
         "--flair_version_tag",
         type=str,
         required=False,
@@ -36,6 +49,9 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if args.quant_only and not args.gtf:
+        parser.error("--quant_only requires --gtf")
 
     output_prefix = args.output_prefix
     genome_fasta = args.genome
@@ -50,38 +66,31 @@ def main():
     flair_cmd = get_flair_cmd()
 
     run_cmd(f"samtools bam2fq {bam_file} > temp.fastq")
-    generate_reads_bed(bam_file=bam_file, output_prefix=output_prefix)
 
     if quant_only_flag:
         gtf_for_quant = gtf_file
     else:
-        # perform isoform ID ref-guided
-
-        cmd = " ".join(
-            [
-                f"{flair_cmd} correct",
-                f"-q {output_prefix}-reads.bed",
-                f"-f {gtf_file}",
-                f"-o {output_prefix}",
-                f"-t {num_threads}",
-            ]
+        # isoform ID, ref-guided (with --gtf) or de novo (without), as FLAIR v3
+        # recommends: splice junctions called from the long reads themselves,
+        # then flair transcriptome. Without a junction source other than the
+        # annotation, FLAIR reports no novel splice sites.
+        junctions_bed = f"{output_prefix}.junctions.bed"
+        run_cmd(
+            f"intron-prospector --genome-fasta={genome_fasta} --intron-bed6={junctions_bed} -C 0.0 {bam_file}"
         )
-        run_cmd(cmd)
 
         cmd = " ".join(
             [
-                f"{flair_cmd} collapse",
+                f"{flair_cmd} transcriptome",
                 f"-g {genome_fasta}",
-                f"-f {gtf_file}",
-                "-r temp.fastq",
-                f"-q {output_prefix}_all_corrected.bed",
+                f"-f {gtf_file}" if gtf_file else "",
+                f"-b {bam_file}",
+                f"--junction_bed {junctions_bed}",
+                f"--junction_support {args.junction_support}",
                 f"-o {output_prefix}",
                 f"-t {num_threads}",
             ]
         )
-        # include opts?
-        # --stringent --check_splice --generate_map --annotation_reliant generate
-
         run_cmd(cmd)
 
         run_cmd(
@@ -116,12 +125,6 @@ def run_cmd(cmd):
     print("CMD: " + cmd, file=sys.stderr)
     subprocess.check_call(cmd, shell=True)
 
-    return
-
-
-def generate_reads_bed(bam_file, output_prefix):
-    reads_bed_file = f"{output_prefix}-reads.bed"
-    run_cmd(f"bam2Bed12 -i {bam_file} > {reads_bed_file}")
     return
 
 

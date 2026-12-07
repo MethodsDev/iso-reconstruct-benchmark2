@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 RUN conda install -c conda-forge mamba -y && conda clean -a -y
 
 # Create a new environment and install required system tools
-RUN mamba create -n flair_env -c bioconda -c conda-forge python=3.12 samtools bedtools minimap2 pip && \
+RUN mamba create -n flair_env -c bioconda -c conda-forge python=3.12 samtools=1.23.1 bedtools=2.31.1 minimap2=2.30 pip && \
     conda clean -a -y
 
 # Activate the environment and set it as the default
@@ -186,8 +186,17 @@ if __name__ == "__main__":
     sys.exit(main())
 PY
 
+# intron-prospector calls splice junctions from the long-read alignments; FLAIR
+# needs them to report splice sites that are not in the annotation (and to run
+# without one). Own environment, so its htslib doesn't constrain samtools.
+RUN mamba create -n ip_env -c bioconda -c conda-forge intron-prospector=1.6.0 && \
+    conda clean -a -y && \
+    ln -s /opt/conda/envs/ip_env/bin/intron-prospector /usr/local/bin/intron-prospector
+
 # Verify installations
 RUN command -v flair && \
+    command -v flair_partition && \
+    intron-prospector --version && \
     command -v bam2Bed12 && \
     command -v minimap2 && \
     command -v samtools && \
