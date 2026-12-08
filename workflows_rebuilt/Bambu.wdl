@@ -11,6 +11,7 @@ task bambuTask {
         File? referenceAnnotationGTF
         Boolean quant_only
         Boolean stranded = false
+        Float? NDR  # novel discovery rate cutoff, ref-guided ID; unset = chosen by Bambu (ref-free always uses 1.0)
         String docker = "us-central1-docker.pkg.dev/methods-dev-lab/iso-reconstruct-benchmark/bambu:3.12.1a"
         
         Int cpu = 4
@@ -32,6 +33,7 @@ task bambuTask {
         ~{"--gtf " + referenceAnnotationGTF} \
         --output_prefix ~{sample_id} \
         --stranded ~{if stranded then "true" else "false"} \
+        ~{"--NDR " + NDR} \
         ~{quant_only_flag}
             
     >>>
@@ -61,6 +63,7 @@ workflow bambuWorkflow {
         File? referenceAnnotationGTF
         Boolean quant_only
         Boolean stranded = false
+        Float? NDR  # novel discovery rate cutoff, ref-guided ID; unset = chosen by Bambu (ref-free always uses 1.0)
         String docker = "us-central1-docker.pkg.dev/methods-dev-lab/iso-reconstruct-benchmark/bambu:3.12.1a"
     }
 
@@ -74,6 +77,7 @@ workflow bambuWorkflow {
             referenceAnnotationGTF = referenceAnnotationGTF,
             quant_only = quant_only,
             stranded = stranded,
+            NDR = NDR,
             docker = docker
     }
 
